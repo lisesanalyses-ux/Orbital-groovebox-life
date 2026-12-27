@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Orbital Groovebox LIVE – MIDI & Sound Design Edice</title>
+<style>
+  :root {
+    --bg: #080a10;
+    --panel: #111622;
+    --card: #182030;
+    --border: #263147;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --kick: #facc15;
+    --snare: #f43f5e;
+    --hat: #38bdf8;
+    --bass: #a855f7;
+    --orbit: #34d399;
+    --warn: #f59e0b;
+    --midi: #ec4899;
+  }
+
+  * {
+    box-sizing: border-box; margin: 0; padding: 0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body { background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; overflow-x: hidden; }
+
+  /* TOP MASTER BAR */
+  header {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 8px 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .logo { font-weight: 900; font-size: 1rem; letter-spacing: 1px; text-transform: uppercase; }
+  .logo span { color: var(--hat); }
+
+  button {
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    padding: 7px 10px; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 0.76rem; transition: 0.12s;
+  }
+  button:active { transform: scale(0.95); }
+  button.active { background: var(--hat); color: #04101a; border-color: var(--hat); }
+  button.play-btn { background: #10b981; border-color: #34d399; color: #022c22; min-width: 78px; }
+  button.play-btn.playing { background: #ef4444; border-color: #f87171; color: #fff; }
+  button.rec-wav { border-color: #ef4444; color: #f87171; }
+  button.rec-wav.recording { background: #ef4444; color: #fff; animation: blink 1s infinite; }
+  button.gyro-on { background: var(--warn); color: #1a0f00; border-color: #fbbf24; }
+  button.midi-on { background: var(--midi); color: #fff; border-color: #f472b6; }
+
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+  /* SCENES & PRESETS ROW */
+  .sub-header {
+    background: #0d121c; border-bottom: 1px solid var(--border);
+    padding: 6px 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .group { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .group-label { font-size: 0.7rem; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-right: 4px; }
+  .scene-btn { min-width: 38px; background: #151c2c; }
+  .scene-btn.active { background: #8b5cf6; border-color: #a78bfa; color: #fff; }
+
+  /* MAIN LAYOUT */
+  .main-container {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; flex: 1; max-width: 1480px; width: 100%; margin: 0 auto;
+  }
+  body.desktop-mode .main-container { grid-template-columns: 1.05fr 0.95fr 360px; }
+  @media (max-width: 960px) {
+    .main-container, body.desktop-mode .main-container { grid-template-columns: 1fr; }
+  }
+
+  .stage-box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  canvas#hybridCanvas { width: 100%; max-width: 400px; height: auto; cursor: pointer; }
+  .midi-monitor {
+    font-family: monospace; font-size: 0.72rem; color: var(--midi); margin-top: 6px; min-height: 16px;
+  }
+
+  /* PERFORMANCE DECK */
+  .perf-deck { display: flex; flex-direction: column; gap: 10px; }
+  .deck-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+  }
+  .deck-card h3 { font-size: 0.74rem; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; letter-spacing: 0.5px; }
+
+  .mixer-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .mix-pad {
+    padding: 14px 4px; border-radius: 10px; text-align: center; font-weight: 800; font-size: 0.74rem;
+    border: 2px solid var(--border); background: var(--card); transition: 0.1s; cursor: pointer;
+  }
+  .mix-pad.muted { opacity: 0.35; border-style: dashed; }
+
+  .xy-wrapper { position: relative; width: 100%; height: 185px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: #090d16; }
+  canvas#xyPad { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+  .fx-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .fx-btn { padding: 12px 6px; font-size: 0.75rem; background: #1e2638; border: 1px solid #334155; }
+  .fx-btn.engaged { background: var(--warn); color: #000; border-color: #fbbf24; }
+
+  /* DESKTOP STUDIO & SOUND DESIGN PANEL */
+  .studio-panel {
+    display: none; background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px; flex-direction: column; gap: 10px; overflow-y: auto; max-height: 84vh;
+  }
+  body.desktop-mode .studio-panel { display: flex; }
+
+  .slider-row { margin-bottom: 8px; }
+  .slider-row label { display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 2px; }
+  .slider-row input[type="range"] { width: 100%; accent-color: var(--hat); }
+  select {
+    width: 100%; background: #090d16; color: #fff; padding: 6px; border-radius: 6px;
+    border: 1px solid var(--border); font-size: 0.78rem; margin-bottom: 8px;
+  }
+  .orbit-row { display: flex; justify-content: space-between; align-items: center; background: var(--card); padding: 4px 8px; border-radius: 6px; font-size: 0.76rem; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">Orbital<span>Groovebox</span> LIVE</div>
+    <button id="modeBtn" onclick="toggleUIMode()">📱 Touch Live</button>
+    <button id="midiBtn" onclick="toggleMIDI()">🎹 MIDI: VYP</button>
+  </div>
+  <div class="group">
+    <span id="bpmLabel" style="font-weight:800; font-size:0.84rem; color:var(--hat)">135 BPM</span>
+    <input type="range" id="bpmSlider" min="80" max="180" value="135" style="width:85px;" oninput="setBPM(this.value)">
+    <button id="gyroBtn" onclick="toggleGyro()">📱 Gyro: VYP</button>
+    <button class="rec-wav" id="recWavBtn" onclick="toggleWavRecord()">⏺ REC</button>
+    <button class="play-btn" id="playBtn" onclick="togglePlay()">▶ START</button>
+  </div>
+</header>
+
+<div class="sub-header">
+  <div class="group">
+    <span class="group-label">Žánr:</span>
+    <button onclick="loadGenre('techno')" id="g-techno" class="active">Techno</button>
+    <button onclick="loadGenre('dnb')" id="g-dnb">DnB</button>
+    <button onclick="loadGenre('raggajungle')" id="g-raggajungle">Jungle</button>
+    <button onclick="loadGenre('house')" id="g-house">House</button>
+    <button onclick="loadGenre('dubstep')" id="g-dubstep">Dubstep</button>
+  </div>
+  <div class="group">
+    <span class="group-label">Scény:</span>
+    <button class="scene-btn active" id="sc-0" onclick="switchScene(0)">A</button>
+    <button class="scene-btn" id="sc-1" onclick="switchScene(1)">B</button>
+    <button class="scene-btn" id="sc-2" onclick="switchScene(2)">C</button>
+    <button class="scene-btn" id="sc-3" onclick="switchScene(3)">D</button>
+  </div>
+</div>
+
+<div class="main-container">
+  <!-- 1. HYBRIDNÍ GEOMETRICKÝ KRUH -->
+  <div class="stage-box">
+    <canvas id="hybridCanvas" width="420" height="420"></canvas>
+    <div class="midi-monitor" id="midiStatus">MIDI neaktivní • Klikni na „🎹 MIDI“ pro připojení kontroléru</div>
+  </div>
+
+  <!-- 2. PERFORMANCE DECK -->
+  <div class="perf-deck">
+    <div class="deck-card">
+      <h3>Live Mixer – Okamžité zapnutí / vypnutí stop</h3>
+      <div class="mixer-grid">
+        <div class="mix-pad" id="mp-kick" style="border-color:var(--kick); color:var(--kick);" onclick="toggleMute('kick')">🥁 KICK</div>
+        <div class="mix-pad" id="mp-snare" style="border-color:var(--snare); color:var(--snare);" onclick="toggleMute('snare')">🪘 SNARE</div>
+        <div class="mix-pad" id="mp-hat" style="border-color:var(--hat); color:var(--hat);" onclick="toggleMute('hat')">🥢 HAT</div>
+        <div class="mix-pad" id="mp-bass" style="border-color:var(--bass); color:var(--bass);" onclick="toggleMute('bass')">🎸 BASS</div>
+        <div class="mix-pad" id="mp-orbits" style="border-color:var(--orbit); color:var(--orbit);" onclick="toggleMute('orbits')">🪐 SYNTH</div>
+      </div>
+    </div>
+
+    <div class="deck-card">
+      <h3>XY Performance Pad (X = Filtr | Y = Vesmírný Delay)</h3>
+      <div class="xy-wrapper">
+        <canvas id="xyPad" width="400" height="190"></canvas>
+      </div>
+      <div class="fx-grid">
+        <button class="fx-btn" id="fxWash" ontouchstart="engageWash(true)" ontouchend="engageWash(false)" onmousedown="engageWash(true)" onmouseup="engageWash(false)">🌊 Build-Up Wash</button>
+        <button class="fx-btn" onclick="alignOrbits()">💫 Orbit Chord</button>
+        <button class="fx-btn" onclick="cycleSynthSound()">🎹 Zvuk: <span id="synthSoundName">Ambient</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. DESKTOP STUDIO & SOUND DESIGN PANEL -->
+  <div class="studio-panel" id="studioPanel">
+    <!-- SOUND DESIGN EDITOR -->
+    <div class="deck-card" style="padding:10px; border-color:#8b5cf6;">
+      <h3 style="color:#a78bfa;">🎛️ Sound Design & Zvukové Presety</h3>
+      <div style="display:flex; gap:5px; margin-bottom:8px;">
+        <select id="soundPresetSelect" style="margin:0; flex:1;" onchange="loadSoundPreset(this.value)">
+          <option value="deep_space">Preset: Deep Space (Hluboký)</option>
+          <option value="acid_rez">Preset: Acid Resonance (Ostrý)</option>
+          <option value="warm_dub">Preset: Warm Dub (Teplý/Echový)</option>
+          <option value="custom">Preset: Vlastní uložený (User)</option>
+        </select>
+        <button onclick="saveUserSoundPreset()" title="Uložit vlastní nastavení zvuku" style="background:#8b5cf6; color:#fff;">💾 Uložit</button>
+      </div>
+
+      <div class="slider-row">
+        <label><span>Tvar vlny basy (Bass Wave):</span> <strong id="sd-basswave-lbl">sawtooth</strong></label>
+        <select id="sd-basswave" onchange="updateSoundDesign()">
+          <option value="sawtooth">Sawtooth (Pilovitá – ostrá)</option>
+          <option value="square">Square (Obdélníková – dutá)</option>
+          <option value="triangle">Triangle (Trojúhelníková – měkká)</option>
+          <option value="sine">Sine (Čistý Sub-bas)</option>
+        </select>
+      </div>
+
+      <div class="slider-row">
+        <label><span>Rezonance filtru (Filter Q):</span> <strong id="sd-q-lbl">1.8</strong></label>
+        <input type="range" id="sd-q" min="0.5" max="14" step="0.5" value="1.8" oninput="updateSoundDesign()">
+      </div>
+
+      <div class="slider-row">
+        <label><span>Délka dozvuku basy (Bass Decay):</span> <strong id="sd-decay-lbl">0.23 s</strong></label>
+        <input type="range" id="sd-decay" min="0.08" max="0.8" step="0.02" value="0.23" oninput="updateSoundDesign()">
+      </div>
+
+      <div class="slider-row">
+        <label><span>Ozvěna Feedback (Delay):</span> <strong id="sd-fb-lbl">40 %</strong></label>
+        <input type="range" id="sd-fb" min="0" max="80" step="5" value="40" oninput="updateSoundDesign()">
+      </div>
+    </div>
+
+    <!-- EUKLIDOVSKÁ EDITACE -->
+    <div class="deck-card" style="padding:10px;">
+      <h3>Studio: Editace bicí vrstvy</h3>
+      <div style="display:flex; gap:4px; margin-bottom:8px;">
+        <button onclick="selectEditLayer('kick')" id="el-kick" class="active" style="flex:1;">Kick</button>
+        <button onclick="selectEditLayer('snare')" id="el-snare" style="flex:1;">Snare</button>
+        <button onclick="selectEditLayer('hat')" id="el-hat" style="flex:1;">Hat</button>
+        <button onclick="selectEditLayer('bass')" id="el-bass" style="flex:1;">Bass</button>
+      </div>
+      <div class="slider-row">
+        <label><span>Euklidovy údery (Hits)</span> <strong id="st-hits">4</strong></label>
+        <input type="range" id="sl-hits" min="0" max="16" value="4" oninput="applyStudioEuclid()">
+      </div>
+      <div class="slider-row">
+        <label><span>Otočení (Rotation)</span> <strong id="st-rot">0</strong></label>
+        <input type="range" id="sl-rot" min="0" max="15" value="0" oninput="applyStudioEuclid()">
+      </div>
+    </div>
+
+    <!-- OBĚŽNÉ DRÁHY -->
+    <div class="deck-card" style="padding:10px;">
+      <h3>Studio: Stupnice & Oběžné dráhy</h3>
+      <select id="scaleSelect">
+        <option value="fmin_penta">F moll Pentatonika (Temná / Klubová)</option>
+        <option value="dorian">Dórská stupnice (Sci-Fi / Techno)</option>
+        <option value="hirajoshi">Japonská Hirajoshi (Hypnotická)</option>
+      </select>
+      <div id="studioOrbitList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// --- AUDIO ENGINE & SOUND DESIGN PARAMETRY ---
+let audioCtx = null, masterGain = null, mainFilter = null, hpFilter = null;
+let delayNode = null, delayFeedback = null, delayWet = null;
+let mediaStreamDest = null, mediaRecorder = null, wavChunks = [], isRecordingWav = false;
+
+let isPlaying = false, desktopMode = false, gyroEnabled = false, midiEnabled = false;
+let bpm = 135, totalSteps = 16, currentStep = 0, nextNoteTime = 0, lastFrameTime = 0;
+let editLayer = 'kick', synthStyleIdx = 0;
+const synthStyles = ['Ambient', 'Kalimba', 'FM Pluck'];
+
+// Zvukové parametry (Sound Design)
+let soundParams = {
+  bassWave: 'sawtooth',
+  filterQ: 1.8,
+  bassDecay: 0.23,
+  delayFb: 0.40
+};
+
+let filterFreq = 2200, delayMix = 0.35;
+let muted = { kick: false, snare: false, hat: false, bass: false, orbits: false };
+
+const colors = { kick: '#facc15', snare: '#f43f5e', hat: '#38bdf8', bass: '#a855f7' };
+const orbitColors = ['#34d399', '#38bdf8', '#818cf8', '#f472b6', '#fbbf24'];
+const scales = {
+  fmin_penta: [174.61, 207.65, 261.63, 311.13, 349.23],
+  dorian:     [146.83, 174.61, 220.00, 261.63, 293.66],
+  hirajoshi:  [164.81, 174.61, 220.00, 261.63, 329.63]
+};
+const bassNotes = [43.65, 43.65, 51.91, 49.00, 32.70];
+
+// 4 ŽIVÉ SCÉNY
+let currentScene = 0;
+let scenes = [
+  {
+    kick:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+    snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+    hat:   [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+    bass:  [1,0,0,1, 0,0,1,0, 0,0,1,0, 0,1,0,0],
+    orbits: [
+      { active: true, ratio: 3, angle: 0, pulse: 0 },
+      { active: true, ratio: 4, angle: 0, pulse: 0 },
+      { active: true, ratio: 5, angle: 0, pulse: 0 },
+      { active: false, ratio: 7, angle: 0, pulse: 0 },
+      { active: true, ratio: 2, angle: 0, pulse: 0 }
+    ]
+  },
+  {
+    kick:  [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+    snare: [0,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,1,1],
+    hat:   [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+    bass:  [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+    orbits: [
+      { active: true, ratio: 3, angle: 0, pulse: 0 },
+      { active: true, ratio: 4, angle: 0, pulse: 0 },
+      { active: true, ratio: 5, angle: 0, pulse: 0 },
+      { active: true, ratio: 7, angle: 0, pulse: 0 },
+      { active: true, ratio: 2, angle: 0, pulse: 0 }
+    ]
+  },
+  {
+    kick:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,1,0],
+    snare: [0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,1,0],
+    hat:   [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1],
+    bass:  [1,0,1,1, 0,0,1,0, 1,0,1,1, 0,1,1,0],
+    orbits: [
+      { active: true, ratio: 4, angle: 0, pulse: 0 },
+      { active: true, ratio: 6, angle: 0, pulse: 0 },
+      { active: true, ratio: 5, angle: 0, pulse: 0 },
+      { active: true, ratio: 3, angle: 0, pulse: 0 },
+      { active: false, ratio: 2, angle: 0, pulse: 0 }
+    ]
+  },
+  {
+    kick:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+    snare: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+    hat:   [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+    bass:  [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+    orbits: [
+      { active: true, ratio: 2, angle: 0, pulse: 0 },
+      { active: false, ratio: 4, angle: 0, pulse: 0 },
+      { active: true, ratio: 3, angle: 0, pulse: 0 },
+      { active: false, ratio: 7, angle: 0, pulse: 0 },
+      { active: false, ratio: 2, angle: 0, pulse: 0 }
+    ]
+  }
+];
+
+function getActiveScene() { return scenes[currentScene]; }
+
+function initAudio() {
+  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  mainFilter = audioCtx.createBiquadFilter();
+  mainFilter.type = 'lowpass';
+  mainFilter.frequency.value = filterFreq;
+  mainFilter.Q.value = soundParams.filterQ;
+
+  hpFilter = audioCtx.createBiquadFilter();
+  hpFilter.type = 'highpass';
+  hpFilter.frequency.value = 20;
+
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.85;
+
+  delayNode = audioCtx.createDelay(2.0);
+  delayNode.delayTime.value = 0.33;
+  delayFeedback = audioCtx.createGain();
+  delayFeedback.gain.value = soundParams.delayFb;
+  delayWet = audioCtx.createGain();
+  delayWet.gain.value = delayMix;
+
+  mainFilter.connect(hpFilter);
+  hpFilter.connect(masterGain);
+
+  hpFilter.connect(delayNode);
+  delayNode.connect(delayFeedback);
+  delayFeedback.connect(delayNode);
+  delayNode.connect(delayWet);
+  delayWet.connect(masterGain);
+
+  masterGain.connect(audioCtx.destination);
+  mediaStreamDest = audioCtx.createMediaStreamDestination();
+  masterGain.connect(mediaStreamDest);
+}
+document.addEventListener('touchstart', initAudio, { once: true });
+
+// --- EXTERNÍ MIDI KONTROLÉRY (WEB MIDI API) ---
+async function toggleMIDI() {
+  initAudio();
+  const btn = document.getElementById('midiBtn');
+  const status = document.getElementById('midiStatus');
+
+  if (!navigator.requestMIDIAccess) {
+    status.textContent = '⚠️ Tvůj prohlížeč nepodporuje Web MIDI API (použij Chrome / Edge / Opera).';
+    return;
+  }
+
+  if (!midiEnabled) {
+    try {
+      const midiAccess = await navigator.requestMIDIAccess();
+      let deviceNames = [];
+      for (let input of midiAccess.inputs.values()) {
+        input.onmidimessage = handleMIDIMessage;
+        deviceNames.push(input.name);
+      }
+      midiEnabled = true;
+      btn.textContent = '🎹 MIDI: ZAP';
+      btn.classList.add('midi-on');
+      status.textContent = deviceNames.length > 0
+        ? `🎹 Připojeno: ${deviceNames.join(', ')} (CC1/74=Filtr, CC71=Delay, Pady=Bicí & Scény)`
+        : '🎹 MIDI aktivní – čekám na připojení USB/BT kontroléru...';
+
+      // Detekce připojení za běhu
+      midiAccess.onstatechange = (e) => {
+        if (e.port.type === 'input' && e.port.state === 'connected') {
+          e.port.onmidimessage = handleMIDIMessage;
+          status.textContent = `🎹 Nové zařízení připojeno: ${e.port.name}`;
+        }
+      };
+    } catch (err) {
+      status.textContent = '⚠️ Přístup k MIDI zařízením byl zamítnut.';
+    }
+  } else {
+    midiEnabled = false;
+    btn.textContent = '🎹 MIDI: VYP';
+    btn.classList.remove('midi-on');
+    status.textContent = 'MIDI odpojeno.';
+  }
+}
+
+function handleMIDIMessage(msg) {
+  if (!midiEnabled) return;
+  const [status, data1, data2] = msg.data;
+  const command = status & 0xf0;
+  const monitor = document.getElementById('midiStatus');
+
+  // Note On (144) s rychlostí úderu > 0
+  if (command === 144 && data2 > 0) {
+    monitor.textContent = `🎹 MIDI Note: ${data1} (Velocity: ${data2})`;
+    const now = audioCtx.currentTime;
+    // Standardní GM Drum Pady (36=Kick, 38=Snare, 42=Hat, 39/41=Bass)
+    if (data1 === 36 || data1 === 48) playDrumOrBass('kick', 0, now);
+    else if (data1 === 38 || data1 === 50) playDrumOrBass('snare', 0, now);
+    else if (data1 === 42 || data1 === 46 || data1 === 52) playDrumOrBass('hat', 0, now);
+    else if (data1 === 39 || data1 === 41 || data1 === 53) playDrumOrBass('bass', 0, now);
+    // Vyšší pady (40, 41, 43, 44 nebo 60-63) přepínají Scény A, B, C, D
+    else if (data1 === 60) switchScene(0);
+    else if (data1 === 61) switchScene(1);
+    else if (data1 === 62) switchScene(2);
+    else if (data1 === 63) switchScene(3);
+  }
+  // Control Change / Knoby a Fadery (176)
+  else if (command === 176) {
+    const norm = data2 / 127;
+    monitor.textContent = `🎛️ MIDI CC #${data1}: ${data2} (${Math.round(norm * 100)} %)`;
+    // CC 1 (Mod Wheel), CC 74 (Brightness/Cutoff), CC 14 -> Ovládání XY osy X (Filtr)
+    if (data1 === 1 || data1 === 74 || data1 === 14) {
+      xyPos.x = norm;
+      applyXYParams();
+    }
+    // CC 71 (Resonance), CC 91 (FX/Delay), CC 15 -> Ovládání XY osy Y (Delay)
+    else if (data1 === 71 || data1 === 91 || data1 === 15) {
+      xyPos.y = 1 - norm;
+      applyXYParams();
+    }
+    // CC 7 (Master Volume)
+    else if (data1 === 7 && masterGain) {
+      masterGain.gain.setTargetAtTime(norm, audioCtx.currentTime, 0.03);
+    }
+  }
+}
+
+// --- SOUND DESIGN & PRESETY ---
+const soundPresets = {
+  deep_space: { bassWave: 'sawtooth', filterQ: 1.8, bassDecay: 0.25, delayFb: 0.45 },
+  acid_rez:   { bassWave: 'square',   filterQ: 9.5, bassDecay: 0.16, delayFb: 0.35 },
+  warm_dub:   { bassWave: 'triangle', filterQ: 2.5, bassDecay: 0.45, delayFb: 0.65 }
+};
+
+function updateSoundDesign() {
+  soundParams.bassWave = document.getElementById('sd-basswave').value;
+  soundParams.filterQ = parseFloat(document.getElementById('sd-q').value);
+  soundParams.bassDecay = parseFloat(document.getElementById('sd-decay').value);
+  soundParams.delayFb = parseInt(document.getElementById('sd-fb').value) / 100;
+
+  document.getElementById('sd-basswave-lbl').textContent = soundParams.bassWave;
+  document.getElementById('sd-q-lbl').textContent = soundParams.filterQ.toFixed(1);
+  document.getElementById('sd-decay-lbl').textContent = soundParams.bassDecay.toFixed(2) + ' s';
+  document.getElementById('sd-fb-lbl').textContent = Math.round(soundParams.delayFb * 100) + ' %';
+
+  if (mainFilter) mainFilter.Q.setTargetAtTime(soundParams.filterQ, audioCtx.currentTime, 0.05);
+  if (delayFeedback) delayFeedback.gain.setTargetAtTime(soundParams.delayFb, audioCtx.currentTime, 0.05);
+}
+
+function loadSoundPreset(key) {
+  let p = soundPresets[key];
+  if (key === 'custom') {
+    const saved = localStorage.getItem('orbital_user_sound_preset');
+    if (saved) p = JSON.parse(saved);
+    else return;
+  }
+  if (!p) return;
+  document.getElementById('sd-basswave').value = p.bassWave;
+  document.getElementById('sd-q').value = p.filterQ;
+  document.getElementById('sd-decay').value = p.bassDecay;
+  document.getElementById('sd-fb').value = Math.round(p.delayFb * 100);
+  updateSoundDesign();
+}
+
+function saveUserSoundPreset() {
+  localStorage.setItem('orbital_user_sound_preset', JSON.stringify(soundParams));
+  document.getElementById('soundPresetSelect').value = 'custom';
+  alert('✅ Vlastní zvukový preset byl uložen do paměti!');
+}
+
+// --- ZVUKOVÁ SYNTÉZA ---
+function playDrumOrBass(layer, step, time) {
+  initAudio();
+  if (layer === 'kick') {
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = 'sine'; osc.frequency.setValueAtTime(145, time); osc.frequency.exponentialRampToValueAtTime(42, time + 0.12);
+    gain.gain.setValueAtTime(0.95, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.25);
+    osc.connect(gain); gain.connect(hpFilter);
+    osc.start(time); osc.stop(time + 0.25);
+  } else if (layer === 'snare') {
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.16, audioCtx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = audioCtx.createBufferSource(); src.buffer = buf;
+    const flt = audioCtx.createBiquadFilter(); flt.type = 'highpass'; flt.frequency.value = 950;
+    const gain = audioCtx.createGain(); gain.gain.setValueAtTime(0.55, time); gain.gain.exponentialRampToValueAtTime(0.01, time + 0.16);
+    src.connect(flt); flt.connect(gain); gain.connect(mainFilter); src.start(time);
+  } else if (layer === 'hat') {
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.05, audioCtx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = audioCtx.createBufferSource(); src.buffer = buf;
+    const flt = audioCtx.createBiquadFilter(); flt.type = 'highpass'; flt.frequency.value = 6500;
+    const gain = audioCtx.createGain(); gain.gain.setValueAtTime(0.22, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+    src.connect(flt); flt.connect(gain); gain.connect(mainFilter); src.start(time);
+  } else if (layer === 'bass') {
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = soundParams.bassWave;
+    osc.frequency.setValueAtTime(bassNotes[step % bassNotes.length], time);
+    gain.gain.setValueAtTime(0.45, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + soundParams.bassDecay);
+    osc.connect(gain); gain.connect(mainFilter);
+    osc.start(time); osc.stop(time + soundParams.bassDecay + 0.02);
+  }
+}
+
+function triggerPlanetSynth(orbIdx) {
+  if (muted.orbits) return;
+  initAudio();
+  const now = audioCtx.currentTime;
+  const sc = document.getElementById('scaleSelect').value;
+  const freq = scales[sc][orbIdx % scales[sc].length];
+  const style = synthStyles[synthStyleIdx];
+
+  if (style === 'Ambient') {
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.001, now); gain.gain.linearRampToValueAtTime(0.16, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+    osc.connect(gain); gain.connect(mainFilter); osc.start(now); osc.stop(now + 1.15);
+  } else if (style === 'Kalimba') {
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = 'sine'; osc.frequency.setValueAtTime(freq * 2, now);
+    gain.gain.setValueAtTime(0.28, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+    osc.connect(gain); gain.connect(mainFilter); osc.start(now); osc.stop(now + 0.42);
+  } else {
+    const car = audioCtx.createOscillator(), mod = audioCtx.createOscillator(), mg = audioCtx.createGain(), g = audioCtx.createGain();
+    car.type = 'sine'; car.frequency.setValueAtTime(freq, now);
+    mod.type = 'sine'; mod.frequency.setValueAtTime(freq * 2.5, now);
+    mg.gain.setValueAtTime(freq * 2.5, now); mg.gain.exponentialRampToValueAtTime(1, now + 0.2);
+    g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    mod.connect(mg); mg.connect(car.frequency); car.connect(g); g.connect(mainFilter);
+    car.start(now); mod.start(now); car.stop(now + 0.36); mod.stop(now + 0.36);
+  }
+}
+
+// --- HYBRIDNÍ KRUH (CANVAS) ---
+const canvas = document.getElementById('hybridCanvas');
+const ctx = canvas.getContext('2d');
+const cx = canvas.width / 2, cy = canvas.height / 2, drumRadius = 92;
+
+function getStepCoords(idx, total, r) {
+  const a = (idx / total) * Math.PI * 2 - Math.PI / 2;
+  return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+}
+
+function loop(timestamp) {
+  if (!lastFrameTime) lastFrameTime = timestamp;
+  const dt = (timestamp - lastFrameTime) / 1000;
+  lastFrameTime = timestamp;
+
+  const sc = getActiveScene();
+
+  if (isPlaying && audioCtx) {
+    while (nextNoteTime < audioCtx.currentTime + 0.1) {
+      const s = currentStep;
+      ['kick', 'snare', 'hat', 'bass'].forEach(l => {
+        if (!muted[l] && sc[l][s]) playDrumOrBass(l, s, nextNoteTime);
+      });
+      nextNoteTime += 60.0 / bpm / 4;
+      currentStep = (currentStep + 1) % totalSteps;
+    }
+  }
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.beginPath(); ctx.moveTo(cx, cy - drumRadius); ctx.lineTo(cx, cy - 195);
+  ctx.strokeStyle = 'rgba(52, 211, 153, 0.5)'; ctx.lineWidth = 2.5; ctx.stroke();
+
+  sc.orbits.forEach((orb, idx) => {
+    const r = 115 + idx * 18, col = orbitColors[idx];
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = (orb.active && !muted.orbits) ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.03)';
+    ctx.lineWidth = 1.2; ctx.stroke();
+
+    if (isPlaying && orb.active) {
+      const prev = orb.angle;
+      const speed = (orb.ratio * 0.25) * (bpm / 120) * Math.PI;
+      orb.angle = (orb.angle + speed * dt) % (Math.PI * 2);
+      if (orb.angle < prev) { triggerPlanetSynth(idx); orb.pulse = 1.0; }
+    }
+    orb.pulse = Math.max(0, orb.pulse - dt * 3);
+
+    const a = orb.angle - Math.PI / 2;
+    const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+    ctx.beginPath(); ctx.arc(px, py, orb.active ? (6 + orb.pulse * 4) : 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = (orb.active && !muted.orbits) ? col : '#334155'; ctx.fill();
+  });
+
+  ctx.beginPath(); ctx.arc(cx, cy, drumRadius, 0, Math.PI * 2);
+  ctx.fillStyle = '#0c101a'; ctx.fill();
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 2; ctx.stroke();
+
+  const visStep = isPlaying ? (currentStep - 1 + totalSteps) % totalSteps : -1;
+  if (visStep >= 0) {
+    const hp = getStepCoords(visStep, totalSteps, drumRadius);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(hp.x, hp.y);
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  ['bass', 'hat', 'snare', 'kick'].forEach(l => {
+    if (muted[l]) return;
+    const pts = [];
+    for (let i = 0; i < totalSteps; i++) if (sc[l][i]) pts.push(getStepCoords(i, totalSteps, drumRadius));
+    if (pts.length > 0) {
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      if (pts.length > 2) ctx.closePath();
+      ctx.strokeStyle = colors[l]; ctx.lineWidth = 2.2; ctx.stroke();
+      pts.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fillStyle = colors[l]; ctx.fill(); });
+    }
+  });
+
+  for (let i = 0; i < totalSteps; i++) {
+    const p = getStepCoords(i, totalSteps, drumRadius);
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = (i === visStep) ? '#fff' : '#475569'; ctx.fill();
+  }
+
+  requestAnimationFrame(loop);
+}
+
+canvas.addEventListener('click', (e) => {
+  initAudio();
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+  const dist = Math.hypot(x - cx, y - cy);
+  const sc = getActiveScene();
+
+  if (dist <= drumRadius + 14) {
+    for (let i = 0; i < totalSteps; i++) {
+      const p = getStepCoords(i, totalSteps, drumRadius);
+      if (Math.hypot(x - p.x, y - p.y) < 18) { sc[editLayer][i] = sc[editLayer][i] ? 0 : 1; break; }
+    }
+  } else {
+    sc.orbits.forEach((orb, idx) => {
+      const r = 115 + idx * 18;
+      if (Math.abs(dist - r) < 10) {
+        orb.active = !orb.active;
+        if (orb.active) { triggerPlanetSynth(idx); orb.pulse = 1.0; }
+        buildStudioOrbitUI();
+      }
+    });
+  }
+});
+
+// --- XY PERFORMANCE PAD ---
+const xyCanvas = document.getElementById('xyPad');
+const xyCtx = xyCanvas.getContext('2d');
+let xyPos = { x: 0.5, y: 0.4 }, isDraggingXY = false;
+
+function drawXY() {
+  const w = xyCanvas.width, h = xyCanvas.height;
+  xyCtx.clearRect(0, 0, w, h);
+  xyCtx.strokeStyle = '#1e293b'; xyCtx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    xyCtx.beginPath(); xyCtx.moveTo((w / 4) * i, 0); xyCtx.lineTo((w / 4) * i, h); xyCtx.stroke();
+    xyCtx.beginPath(); xyCtx.moveTo(0, (h / 4) * i); xyCtx.lineTo(w, (h / 4) * i); xyCtx.stroke();
+  }
+  const px = xyPos.x * w, py = xyPos.y * h;
+  const grad = xyCtx.createRadialGradient(px, py, 4, px, py, 70);
+  grad.addColorStop(0, 'rgba(56, 189, 248, 0.5)'); grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  xyCtx.fillStyle = grad; xyCtx.fillRect(0, 0, w, h);
+  xyCtx.beginPath(); xyCtx.arc(px, py, 14, 0, Math.PI * 2);
+  xyCtx.fillStyle = '#38bdf8'; xyCtx.fill(); xyCtx.strokeStyle = '#fff'; xyCtx.lineWidth = 2.5; xyCtx.stroke();
+}
+
+function applyXYParams() {
+  filterFreq = Math.round(250 + xyPos.x * 5500);
+  delayMix = Math.round((1 - xyPos.y) * 75) / 100;
+  if (mainFilter) mainFilter.frequency.setTargetAtTime(filterFreq, audioCtx.currentTime, 0.04);
+  if (delayWet) delayWet.gain.setTargetAtTime(delayMix, audioCtx.currentTime, 0.04);
+  drawXY();
+}
+
+function updateXYFromEvent(e) {
+  const rect = xyCanvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  xyPos.x = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  xyPos.y = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+  applyXYParams();
+}
+
+xyCanvas.addEventListener('mousedown', (e) => { initAudio(); isDraggingXY = true; updateXYFromEvent(e); });
+window.addEventListener('mousemove', (e) => { if (isDraggingXY) updateXYFromEvent(e); });
+window.addEventListener('mouseup', () => isDraggingXY = false);
+xyCanvas.addEventListener('touchstart', (e) => { e.preventDefault(); initAudio(); isDraggingXY = true; updateXYFromEvent(e); });
+xyCanvas.addEventListener('touchmove', (e) => { e.preventDefault(); if (isDraggingXY) updateXYFromEvent(e); });
+xyCanvas.addEventListener('touchend', () => isDraggingXY = false);
+
+// --- LIVE PERFORMANCE & STUDIO FUNKCE ---
+function togglePlay() {
+  initAudio();
+  isPlaying = !isPlaying;
+  const btn = document.getElementById('playBtn');
+  btn.textContent = isPlaying ? '⏹ STOP' : '▶ START';
+  btn.classList.toggle('playing', isPlaying);
+  if (isPlaying) { currentStep = 0; nextNoteTime = audioCtx.currentTime + 0.05; }
+}
+
+function switchScene(idx) {
+  currentScene = idx;
+  document.querySelectorAll('.scene-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+  buildStudioOrbitUI();
+}
+
+function toggleMute(layer) {
+  muted[layer] = !muted[layer];
+  document.getElementById('mp-' + layer).classList.toggle('muted', muted[layer]);
+}
+
+function engageWash(active) {
+  initAudio();
+  document.getElementById('fxWash').classList.toggle('engaged', active);
+  if (hpFilter) hpFilter.frequency.setTargetAtTime(active ? 650 : 20, audioCtx.currentTime, 0.08);
+}
+
+function alignOrbits() {
+  initAudio();
+  getActiveScene().orbits.forEach((orb, idx) => {
+    orb.angle = 0;
+    if (orb.active) { triggerPlanetSynth(idx); orb.pulse = 1.0; }
+  });
+}
+
+function cycleSynthSound() {
+  synthStyleIdx = (synthStyleIdx + 1) % synthStyles.length;
+  document.getElementById('synthSoundName').textContent = synthStyles[synthStyleIdx];
+}
+
+function setBPM(val) {
+  bpm = parseInt(val);
+  document.getElementById('bpmLabel').textContent = bpm + ' BPM';
+}
+
+function toggleUIMode() {
+  desktopMode = !desktopMode;
+  document.body.classList.toggle('desktop-mode', desktopMode);
+  document.getElementById('modeBtn').textContent = desktopMode ? '💻 Desktop Studio' : '📱 Touch Live';
+  if (desktopMode) buildStudioOrbitUI();
+}
+
+function onGyroMove(e) {
+  if (!gyroEnabled || e.beta === null) return;
+  xyPos.x = Math.max(0, Math.min(1, (e.beta - 15) / 60));
+  xyPos.y = Math.max(0, Math.min(1, 1 - Math.min(45, Math.abs(e.gamma || 0)) / 45));
+  applyXYParams();
+}
+
+async function toggleGyro() {
+  initAudio();
+  const btn = document.getElementById('gyroBtn');
+  if (!gyroEnabled) {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const p = await DeviceOrientationEvent.requestPermission();
+      if (p !== 'granted') return;
+    }
+    gyroEnabled = true;
+    window.addEventListener('deviceorientation', onGyroMove);
+    btn.textContent = '📱 Gyro: ZAP'; btn.classList.add('gyro-on');
+  } else {
+    gyroEnabled = false;
+    window.removeEventListener('deviceorientation', onGyroMove);
+    btn.textContent = '📱 Gyro: VYP'; btn.classList.remove('gyro-on');
+  }
+}
+
+function toggleWavRecord() {
+  initAudio();
+  const btn = document.getElementById('recWavBtn');
+  if (!isRecordingWav) {
+    wavChunks = [];
+    mediaRecorder = new MediaRecorder(mediaStreamDest.stream);
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) wavChunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(wavChunks, { type: 'audio/webm' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `orbital-live-set-${bpm}bpm.webm`; a.click();
+    };
+    mediaRecorder.start();
+    isRecordingWav = true;
+    btn.textContent = '⏹ STOP'; btn.classList.add('recording');
+    if (!isPlaying) togglePlay();
+  } else {
+    mediaRecorder.stop();
+    isRecordingWav = false;
+    btn.textContent = '⏺ REC'; btn.classList.remove('recording');
+  }
+}
+
+function loadGenre(g) {
+  document.querySelectorAll('.sub-header button[id^="g-"]').forEach(b => b.classList.remove('active'));
+  document.getElementById('g-' + g).classList.add('active');
+  const sc = getActiveScene();
+  if (g === 'techno') {
+    setBPM(135);
+    sc.kick = [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0];
+    sc.snare= [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0];
+    sc.hat  = [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0];
+    sc.bass = [1,0,0,1, 0,0,1,0, 0,0,1,0, 0,1,0,0];
+  } else if (g === 'dnb') {
+    setBPM(174);
+    sc.kick = [1,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0];
+    sc.snare= [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0];
+    sc.hat  = [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0];
+    sc.bass = [1,0,0,0, 0,0,1,0, 1,0,1,0, 0,0,0,0];
+  } else if (g === 'raggajungle') {
+    setBPM(170);
+    sc.kick = [1,0,1,0, 0,0,0,0, 0,0,1,1, 0,0,0,0];
+    sc.snare= [0,0,0,0, 1,0,0,1, 0,1,0,0, 1,0,0,1];
+    sc.hat  = [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1];
+    sc.bass = [1,0,0,1, 0,0,1,0, 0,0,1,0, 0,0,0,0];
+  } else if (g === 'house') {
+    setBPM(124);
+    sc.kick = [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0];
+    sc.snare= [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0];
+    sc.hat  = [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,1,1,1];
+    sc.bass = [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,1,1,0];
+  } else if (g === 'dubstep') {
+    setBPM(140);
+    sc.kick = [1,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,1,0];
+    sc.snare= [0,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0];
+    sc.hat  = [1,0,0,1, 0,0,1,0, 1,0,0,1, 0,0,1,0];
+    sc.bass = [1,0,1,0, 1,0,1,0, 0,0,1,0, 1,0,1,0];
+  }
+  document.getElementById('bpmSlider').value = bpm;
+}
+
+function selectEditLayer(l) {
+  editLayer = l;
+  ['kick','snare','hat','bass'].forEach(k => document.getElementById('el-' + k).classList.toggle('active', k === l));
+}
+
+function applyStudioEuclid() {
+  const hits = parseInt(document.getElementById('sl-hits').value);
+  const rot = parseInt(document.getElementById('sl-rot').value);
+  document.getElementById('st-hits').textContent = hits;
+  document.getElementById('st-rot').textContent = rot;
+  let pat = [], b = 0;
+  for (let i = 0; i < totalSteps; i++) { b += hits; if (b >= totalSteps) { b -= totalSteps; pat.push(1); } else pat.push(0); }
+  getActiveScene()[editLayer] = pat.slice(totalSteps - rot).concat(pat.slice(0, totalSteps - rot));
+}
+
+function buildStudioOrbitUI() {
+  const list = document.getElementById('studioOrbitList');
+  list.innerHTML = '';
+  getActiveScene().orbits.forEach((orb, idx) => {
+    const div = document.createElement('div');
+    div.className = 'orbit-row';
+    div.innerHTML = `<span>Planeta ${idx + 1} (${orb.active ? 'ON' : 'OFF'})</span>
+      <div>
+        <button style="padding:2px 6px;" onclick="getActiveScene().orbits[${idx}].ratio=Math.max(1,getActiveScene().orbits[${idx}].ratio-1);buildStudioOrbitUI()">-</button>
+        <strong>${orb.ratio}</strong>
+        <button style="padding:2px 6px;" onclick="getActiveScene().orbits[${idx}].ratio=Math.min(12,getActiveScene().orbits[${idx}].ratio+1);buildStudioOrbitUI()">+</button>
+      </div>`;
+    list.appendChild(div);
+  });
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  if (e.key === '1') switchScene(0);
+  if (e.key === '2') switchScene(1);
+  if (e.key === '3') switchScene(2);
+  if (e.key === '4') switchScene(3);
+  if (e.key.toLowerCase() === 'q') toggleMute('kick');
+  if (e.key.toLowerCase() === 'w') toggleMute('snare');
+  if (e.key.toLowerCase() === 'e') toggleMute('hat');
+  if (e.key.toLowerCase() === 'r') toggleMute('bass');
+});
+
+drawXY();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
